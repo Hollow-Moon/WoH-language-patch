@@ -46,11 +46,30 @@ class MenuItemRootLayer extends global.Layer
 		this.bringToFront();
 	}
 
-	function hide()
+	function hide(force=false)
 	{
 		if (!this.visible)
 		{
 			return;
+		}
+		if (!force)
+		{
+			var active_height = this.menu_active_base_height;
+			var stack = this.menu_stack;
+			for (var i = 0; i < stack.count; i += 1)
+			{
+				var item = stack[i];
+				if (typeof(item) === "Object" && isvalid(item))
+					active_height = global.Math.max(active_height, item.top + item.height);
+			}
+			this.menu_active_height = active_height;
+			var scale = global.Math.max(1.0, global.Math.min(this.imageWidth / global.originalResWidth, this.imageHeight / global.originalResHeight));
+			var margin = (12 * scale + 0.5) | 0;
+			var cursor_x = this.window.primaryLayer.cursorX;
+			var cursor_y = this.window.primaryLayer.cursorY;
+
+			if (cursor_x >= 0 && cursor_x < this.imageWidth && cursor_y >= -margin && cursor_y <= active_height + margin)
+				return;
 		}
 		this.visible = false;
 		var children = this.children;
@@ -59,6 +78,7 @@ class MenuItemRootLayer extends global.Layer
 			invalidate children[i];
 		}
 		this.fillRect(0, 0, this.imageWidth, this.imageHeight, 0x00000000);
+		this.menu_active_height = this.menu_active_base_height;
 	}
 }
 
@@ -139,8 +159,14 @@ class MenuItemChildLayer extends global.Layer
 		super.Layer(...);
 		this.menu = menu;
 		this.root = root;
-		var caption = this.menu.caption;
-		var	w = this.font.getTextWidth(caption), h = this.font.getTextHeight(caption);
+		var scale = global.Math.max(1.0, global.Math.min(this.window.primaryLayer.width / global.originalResWidth, this.window.primaryLayer.height / global.originalResHeight));
+		this.font.height = (this.font.height * scale + 0.5) | 0;
+		this.menu_padding_x = (6 * scale + 0.5) | 0;
+		this.menu_padding_y = (2 * scale + 0.5) | 0;
+		var caption = (this.menu.caption + "").replace(/\(&[^)]*\)/g, "").replace(/&/g, "");
+		this.display_caption = caption;
+		var	w = this.font.getTextWidth(caption) + this.menu_padding_x * 2;
+		var h = this.font.getTextHeight(caption) + this.menu_padding_y * 2;
 		this.setImageSize(w, h);
 		this.setSizeToImageSize();
 		this.drawState();
@@ -152,8 +178,7 @@ class MenuItemChildLayer extends global.Layer
 		this.face = global.dfOpaque;
 		this.fillRect(0, 0, this.imageWidth, this.imageHeight, 0x00000000 | (hovered ? 0xFF000080 : 0) | ((this.menu.checked && !(this.menu.radio)) ? 0xFF008000 : 0) | ((this.menu.checked && (this.menu.radio)) ? 0xFF800000 : 0));
 		this.face = global.dfAlpha;
-		var caption = this.menu.caption;
-		this.drawText(0, 0, caption, (this.menu.enabled ? 0xFFFFFF : 0x808080), 255, true);
+		this.drawText(this.menu_padding_x, this.menu_padding_y, this.display_caption, (this.menu.enabled ? 0xFFFFFF : 0x808080), 255, true);
 	}
 
 	function onMouseEnter()
@@ -200,7 +225,7 @@ class MenuItemChildLayer extends global.Layer
 		if (this.menu.children.count === 0)
 		{
 			this.menu.onClick();
-			this.root.hide();
+			this.root.hide(true);
 		}
 	}
 }
